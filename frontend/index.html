@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto-Drive AI: Multi-Tenant Dealership Diagnostic Portal</title>
+    <!-- Google Fonts: Outfit & Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- Firebase SDKs (active when USE_FIREBASE = true in firebase-config.js) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
+    <script src="firebase-config.js"></script>
+</head>
+<body>
+    <div class="glow-bg bg-orb-1"></div>
+    <div class="glow-bg bg-orb-2"></div>
+    
+    <!-- Centered Login Gate -->
+    <div id="login-container" class="login-viewport">
+        <div class="glass-panel login-card">
+            <div class="login-header">
+                <span class="login-logo">🏎️</span>
+                <h2>Auto-Drive AI</h2>
+                <p>Dealer Workspace Authentication Portal</p>
+            </div>
+            
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="login-username">Username / Tenant ID</label>
+                    <input type="text" id="login-username" placeholder="e.g. rvce-motors-01 or admin" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Access Password</label>
+                    <input type="password" id="login-password" placeholder="••••••••" required style="width: 100%; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); color: #ffffff; padding: 0.75rem 1rem; border-radius: 12px; font-family: var(--font-body); font-size: 0.9rem; outline: none; transition: all 0.2s ease;">
+                </div>
+                <button type="submit" class="btn btn-primary" id="btn-login-submit">
+                    <span class="btn-text">Authenticate & Load Workspace</span>
+                </button>
+            </form>
+            <div class="login-footer">
+                <p>Hybrid Cloud Placement Prototype • Firebase Integration Ready</p>
+                <div class="demo-hints">
+                    <span>Admin Credentials:</span> <code>admin</code> / <code>admin123</code><br>
+                    <span>Dealer Credentials:</span> <code>rvce-motors-01</code> / <code>rvce123</code>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main Dashboard Container -->
+    <div class="container hidden" id="dashboard-container">
+        
+        <!-- Header -->
+        <header class="glass-panel main-header">
+            <div class="logo-area">
+                <span class="logo-icon">⚡</span>
+                <div>
+                    <h1>Auto-Drive AI</h1>
+                    <p class="subtitle">Cloud-Native Dealership Diagnostic Core</p>
+                </div>
+            </div>
+            
+            <!-- Global Tenant Selector (Visible to Admin Only) -->
+            <div class="workspace-selector hidden" id="admin-controls">
+                <label for="tenant-filter">Workspace Access:</label>
+                <div class="select-wrapper">
+                    <select id="tenant-filter" class="premium-select">
+                        <option value="all">🌐 All Dealership Workspaces</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Dealer Workspace Greeting / Profile Banner -->
+            <div class="user-profile" id="user-profile">
+                <span class="user-avatar" id="display-user-avatar">👤</span>
+                <div class="user-details">
+                    <span class="user-role" id="display-user-role">Active Tenant Workspace</span>
+                    <span class="user-tenant" id="display-tenant-id">--</span>
+                </div>
+                <button id="btn-logout" class="btn-logout" title="Lock & Logout Workspace">Logout ✕</button>
+            </div>
+
+            <!-- System Services Status -->
+            <div class="system-status">
+                <div class="status-badge" id="status-postgres" title="Database Integration">
+                    <span class="status-dot green pulse"></span>
+                    <span class="status-label">PostgreSQL</span>
+                </div>
+                <div class="status-badge" id="status-redis" title="Memory Cache Layer">
+                    <span class="status-dot green pulse"></span>
+                    <span class="status-label">Redis Cache</span>
+                </div>
+                <div class="status-badge" id="status-kafka" title="Distributed Event Broker">
+                    <span class="status-dot green pulse"></span>
+                    <span class="status-label">Kafka Broker</span>
+                </div>
+                <div class="status-badge" id="status-groq" title="Llama AI Diagnostic Engine">
+                    <span class="status-dot green pulse"></span>
+                    <span class="status-label">Groq AI</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Stats Overview Row -->
+        <section class="stats-overview">
+            <div class="glass-panel stats-card">
+                <div class="stats-icon">🗂️</div>
+                <div class="stats-info">
+                    <span class="stats-label">Active Customer Tickets</span>
+                    <h3 id="stats-active-repairs">0</h3>
+                </div>
+            </div>
+            <div class="glass-panel stats-card">
+                <div class="stats-icon">🏢</div>
+                <div class="stats-info">
+                    <span class="stats-label">Monitored Dealerships</span>
+                    <h3 id="stats-active-tenants">1</h3>
+                </div>
+            </div>
+            <div class="glass-panel stats-card">
+                <div class="stats-icon">⚡</div>
+                <div class="stats-info">
+                    <span class="stats-label">Redis Cache Optimization</span>
+                    <h3 id="stats-cache-savings">--</h3>
+                </div>
+            </div>
+            <div class="glass-panel stats-card">
+                <div class="stats-icon">🤖</div>
+                <div class="stats-info">
+                    <span class="stats-label">AI Diagnostic Efficiency</span>
+                    <h3>100%</h3>
+                </div>
+            </div>
+        </section>
+
+        <!-- Dashboard Grid -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Side: Intake Form & Benchmarker -->
+            <section class="left-section">
+                <!-- Check-in Form Card -->
+                <div class="glass-panel card-panel">
+                    <div class="card-header">
+                        <h2>Vehicle Service Intake</h2>
+                        <span class="badge-new">NEW TICKET</span>
+                    </div>
+                    <p class="card-desc">Process vehicle check-in and stream diagnostic events to Kafka.</p>
+                    
+                    <form id="checkin-form">
+                        <div class="form-group row-group">
+                            <div class="form-field">
+                                <label for="tenant-id" id="tenant-id-label">Authorized Tenant ID</label>
+                                <input type="text" id="tenant-id" value="rvce-motors-01" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="vin">VIN (Vehicle Identification Number)</label>
+                                <input type="text" id="vin" placeholder="17-character VIN" maxlength="17" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="customer-name">Customer Name</label>
+                            <input type="text" id="customer-name" placeholder="Sarah Connor" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="issue-description">Mechanic Reported Issue</label>
+                            <textarea id="issue-description" placeholder="Describe the symptom (e.g. squeaking wheels during hard braking and soft brake pedal)" rows="3" required></textarea>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary" id="btn-submit">
+                            <span class="btn-text">Broadcast Intake Event</span>
+                            <span class="btn-loader hidden"></span>
+                        </button>
+                    </form>
+                    
+                    <div id="checkin-success-msg" class="success-alert hidden">
+                        ✓ Service log stored and dispatched to Kafka topic <code>service-logs</code>!
+                    </div>
+                </div>
+
+                <!-- Caching Latency Test Card -->
+                <div class="glass-panel card-panel latency-card">
+                    <div class="card-header">
+                        <h2>Redis Caching Benchmarker</h2>
+                        <span class="badge-feature">PERFORMANCE</span>
+                    </div>
+                    <p class="card-desc">Run latency tests comparing direct database queries against Redis cache reads.</p>
+                    
+                    <div class="benchmarker-controls">
+                        <input type="text" id="bench-vin" placeholder="Enter VIN to benchmark..." required>
+                        <button type="button" class="btn btn-secondary" id="btn-benchmark">Run Test</button>
+                    </div>
+                    
+                    <div class="latency-results hidden" id="latency-results-box">
+                        <div class="latency-bar-container">
+                            <div class="latency-bar-info">
+                                <span>SQL DB Read (Cache Miss / Latent Query)</span>
+                                <span class="latency-value" id="db-latency-val">0ms</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill db-fill" id="db-latency-bar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="latency-bar-container">
+                            <div class="latency-bar-info">
+                                <span>Redis Memory Read (Cache Hit / Instant)</span>
+                                <span class="latency-value highlight-value" id="redis-latency-val">0ms</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill redis-fill" id="redis-latency-bar" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="cache-advantage-box">
+                            <span class="advantage-badge">⚡ <span id="caching-saving-pct">98%</span> FASTER</span>
+                            <p id="caching-saving-summary">Distributed memory caching bypasses disk I/O latency.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Diagnostic insights & Active Customer List -->
+            <section class="right-section">
+                <!-- Customer Log Table -->
+                <div class="glass-panel card-panel table-panel">
+                    <div class="card-header">
+                        <h2>Active Intake Tickets</h2>
+                    </div>
+                    <p class="card-desc">Real-time status of customers checked into active dealer workshops.</p>
+                    
+                    <div class="table-container">
+                        <table class="premium-table">
+                            <thead>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>VIN</th>
+                                    <th class="col-tenant hidden">Tenant</th>
+                                    <th>Status</th>
+                                    <th>Workspace Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tickets-table-body">
+                                <tr>
+                                    <td colspan="5" class="table-empty">Loading active service logs...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Live Diagnostic Feed -->
+                <div class="glass-panel card-panel feed-panel">
+                    <div class="feed-header">
+                        <div>
+                            <h2>AI Diagnostic Advisor Feed</h2>
+                            <p class="card-desc">Asynchronous Groq summaries consumed from Kafka stream.</p>
+                        </div>
+                        <button id="btn-refresh" class="btn-icon" title="Refresh Live Logs">🔄</button>
+                    </div>
+
+                    <!-- Feed Logs List -->
+                    <div class="logs-feed" id="logs-container">
+                        <div class="empty-feed-state" id="feed-empty-state">
+                          <span class="empty-icon">📡</span>
+                          <h3>Awaiting Dealership Events...</h3>
+                          <p>Submit a vehicle check-in event to trigger the asynchronous Llama diagnostic loop.</p>
+                        </div>
+                        <!-- Dynamic logs injected here -->
+                    </div>
+                </div>
+            </section>
+
+        </main>
+        
+        <!-- Footer -->
+        <footer class="main-footer">
+            <p>Auto-Drive AI Stack Engine. Powered by FastAPI, Redis Cache, PostgreSQL, Apache Kafka & Groq Llama-3.</p>
+        </footer>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>
